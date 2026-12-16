@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=1280"><title>프로토타입</title>
+<style>body{margin:0;background:#f1f2f4;font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#222}#gate{max-width:380px;margin:14vh auto;background:#fff;border:1px solid #ddd;border-radius:12px;padding:28px}#gate h1{font-size:19px;margin:0 0 6px}#gate p{margin:0 0 16px;font-size:14px;color:#555}#gate input{width:100%;box-sizing:border-box;height:42px;border:1px solid #999;border-radius:8px;padding:0 12px;font:inherit}#gate button{width:100%;height:42px;margin-top:10px;border:0;border-radius:8px;background:#333;color:#fff;font:inherit;font-weight:700}#gerr{color:#b3261e;font-size:14px;min-height:20px;margin-top:8px}</style></head>
+<body><form id="gate"><h1>프로토타입</h1><p>전달받은 접속 코드를 입력해 주세요.</p><input id="gcode" type="text" autocomplete="off" aria-label="접속 코드"><button id="gbtn">열기</button><div id="gerr" role="alert"></div></form>
+<script>
+/* 구글 로그인 계정과 상관없이 열리도록, 쿠키를 빼고 서버를 부른다 */
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycby2GxwY8SD1IR7CJvUiMjaKBOh22orFTODRRHRL0l2dbJSEnQev-UnGtvOkWxaXawmR/exec';
+  function call(f, a, ok, ng) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 90000);
+    fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ f: f, a: a }), signal: c.signal })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { clearTimeout(t); if (d.e) ng(new Error(d.e)); else ok(d.r); },
+            function () { clearTimeout(t); ng(new Error('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')); });
+  }
+  function run() {
+    var ok = function () {}, ng = function () {}, o = {
+      withSuccessHandler: function (f) { ok = f; return o; }, withFailureHandler: function (f) { ng = f; return o; } };
+    ['boot', 'poll', 'save'].forEach(function (k) { o[k] = function () { call(k, [].slice.call(arguments), ok, ng); }; });
+    return o;
+  }
+  var script = { url: { getLocation: function (f) { f({ hash: location.hash.slice(1) }); } }, history: { replace: function (s, p, h) { history.replaceState(null, '', '#' + h); } } };
+  Object.defineProperty(script, 'run', { get: run });
+  window.google = { script: script };
+  addEventListener('hashchange', function () { if (window.NET) location.reload(); });
+})();
+</script>
+<script>
+(function () {
+  var mem = {}, get = function (s, k) { try { return s.getItem(k) || ''; } catch (e) { return mem[k] || ''; } }, set = function (s, k, v) { mem[k] = v; try { s.setItem(k, v); } catch (e) {} };
+  var LS, SS; try { LS = window.localStorage; SS = window.sessionStorage; } catch (e) {}
+  var pid = LS ? get(LS, 'mar2027pid') : ''; if (!pid) { pid = ''; var a = new Uint8Array(12); crypto.getRandomValues(a); a.forEach(function (x) { pid += ('0' + x.toString(16)).slice(-2); }); if (LS) set(LS, 'mar2027pid', pid); }
+  var err = document.getElementById('gerr'), btn = document.getElementById('gbtn'), inp = document.getElementById('gcode');
+  function open(code) {
+    btn.disabled = true; btn.textContent = '여는 중'; err.textContent = '';
+    google.script.run.withFailureHandler(function (e) { btn.disabled = false; btn.textContent = '열기'; err.textContent = String(e.message || e).replace(/^\w*Error: /, ''); if (SS) set(SS, 'mar2027code', ''); })
+      .withSuccessHandler(function (r) {
+        if (SS) set(SS, 'mar2027code', code);
+        google.script.url.getLocation(function (loc) {
+          window.NET = { code: code, pid: pid, link: r.link, state: r.state, hash: loc.hash || '' };
+          var st = document.createElement('style'); st.textContent = JSON.parse(r.css); document.head.appendChild(st);
+          document.getElementById('gate').remove();
+          var app = JSON.parse(r.app); document.body.insertAdjacentHTML('beforeend', app.html); document.title = document.querySelector('.top h1').firstChild.textContent + ' 프로토타입';
+          var s = document.createElement('script'); s.textContent = 'const D = ' + r.data + ';\n' + app.js; document.body.appendChild(s);
+        });
+      }).boot(code, pid);
+  }
+  document.getElementById('gate').addEventListener('submit', function (e) { e.preventDefault(); if (inp.value.trim()) open(inp.value.trim()); });
+  var c = SS ? get(SS, 'mar2027code') : ''; if (c) open(c); else inp.focus();
+})();
+</script></body></html>
